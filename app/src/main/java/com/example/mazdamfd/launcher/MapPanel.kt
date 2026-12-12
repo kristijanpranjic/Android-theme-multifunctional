@@ -3,6 +3,7 @@ package com.example.mazdamfd.launcher
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.ColorMatrixColorFilter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -24,9 +25,16 @@ import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
-import org.osmdroid.views.overlay.TilesOverlay
 import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
+
+/** Inverts map tile colors (white streets on a dark map) for the black schemes. */
+private val INVERT = ColorMatrixColorFilter(floatArrayOf(
+    -1f, 0f, 0f, 0f, 255f,
+    0f, -1f, 0f, 0f, 255f,
+    0f, 0f, -1f, 0f, 255f,
+    0f, 0f, 0f, 1f, 0f,
+))
 
 /** Handle to the map so the panel's buttons can re-centre it. */
 class MapHandle { var recenter: () -> Unit = {} }
@@ -84,7 +92,7 @@ fun OsmMap(modifier: Modifier, dark: Boolean, handle: MapHandle) {
         onDispose { owner.lifecycle.removeObserver(obs); map.onDetach() }
     }
     AndroidView({ map }, modifier, update = {
-        it.overlayManager.tilesOverlay.setColorFilter(if (dark) TilesOverlay.INVERTED_COLORS else null)
+        it.overlayManager.tilesOverlay.setColorFilter(if (dark) INVERT else null)
         it.invalidate()
     })
 }
