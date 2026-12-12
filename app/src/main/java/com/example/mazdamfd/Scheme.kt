@@ -1,0 +1,47 @@
+package com.example.mazdamfd
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+
+/**
+ * Color schemes of the theme and the gauge. The first color is the background, the second is the accent
+ * (gauge bars, clock, dock icons, highlights). Only one scheme is active at a time; the choice is saved.
+ */
+enum class ThemeScheme(
+    val label: String,
+    val bg: Color,
+    val accent: Color,
+    val ink: Color,      // text and icon color on the background
+    val line: Color,     // cell outlines
+    val bgRes: Int,      // launcher artwork for this scheme
+    val iconsRes: Int,
+) {
+    BLUE("BLUE", Color.Black, Color(0xFF66C8CC), Color.White, Color(0xFFD8D8D8),
+        R.drawable.theme_bg, R.drawable.theme_icons),
+    RED("RED", Color.Black, Color(0xFFFF1A12), Color.White, Color(0xFFD8D8D8),
+        R.drawable.theme_bg_red, R.drawable.theme_icons_red),
+    YELLOW("YELLOW", Color(0xFFF5C400), Color.Black, Color.Black, Color.Black,
+        R.drawable.theme_bg_yellow, R.drawable.theme_icons_yellow);
+}
+
+object Schemes {
+    private const val PREFS = "car_theme"
+    private const val KEY = "scheme"
+
+    /** The active scheme. Composables that read it redraw when it changes. */
+    var current by mutableStateOf(ThemeScheme.BLUE)
+        private set
+
+    fun load(ctx: Context) {
+        val name = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
+        current = ThemeScheme.entries.firstOrNull { it.name == name } ?: ThemeScheme.BLUE
+    }
+
+    fun select(ctx: Context, scheme: ThemeScheme) {
+        current = scheme
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, scheme.name).apply()
+    }
+}
