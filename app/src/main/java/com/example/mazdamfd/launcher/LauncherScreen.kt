@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.clip
@@ -102,8 +103,11 @@ fun LauncherScreen(
 ) {
     val ctx = LocalContext.current
     val scheme = Schemes.current
-    BoxWithConstraints(Modifier.fillMaxSize().background(scheme.bg)) {
-        val s = maxWidth.value / 1280f               // design px -> dp
+    // The theme is designed at 1280 x 720. It scales to fill any screen with the same 16:9 ratio, and on
+    // other ratios it scales to fit without stretching, centred, with the scheme background on the sides.
+    BoxWithConstraints(Modifier.fillMaxSize().background(scheme.bg), contentAlignment = Alignment.Center) {
+      val s = minOf(maxWidth.value / 1280f, maxHeight.value / 720f)   // design px -> dp
+      Box(Modifier.size((1280 * s).dp, (720 * s).dp).clipToBounds()) {
         fun px(v: Int): Dp = (v * s).dp
         fun fs(v: Int): TextUnit = (v * s).sp
 
@@ -203,6 +207,7 @@ fun LauncherScreen(
             Hit(px(x), dockY, dock, dock, onLongClick = { onDockLongPress(slot) }) { onDock(slot) }
         }
         Hit(px(1136), dockY, dock, dock) { ctx.startSafe(Intent(Settings.ACTION_SETTINGS)) }             // Cube: settings
+      }
     }
 }
 

@@ -54,17 +54,12 @@ In DEMO mode the page shows example codes.
 The app also installs a home screen launcher, "Mazda MFD Home" (`launcher/`): black background, white text,
 blue clock and blue dock icons, laid out like the original head unit theme.
 - After installing, press Home on the head unit, pick "Mazda MFD Home", then "Always".
-- Left panel: your navigation app. Tap it and choose Google Maps, Waze or any other navigation app
-  found on the head unit (remembered). The app then opens in a window placed over the left panel, where
-  it works exactly as it does full screen, and goes back there every time you press Home. Hold the thin
-  bar at the bottom of the panel for 2 seconds to switch to another navigation app.
-  Android doesn't let one app draw another app inside itself, so this uses freeform windows, which
-  most Android head units support but keep switched off. Turn them on once:
-    1. Settings > About > tap "Build number" 7 times to unlock Developer options.
-    2. Settings > System > Developer options: switch on "Enable freeform windows" and
-       "Force activities to be resizable".
-    3. Restart the head unit.
-  Without freeform windows the navigation app opens full screen, and Home brings you back to the theme.
+- Left panel: a live OpenStreetMap map drawn inside the panel (no API key), following your position
+  (location access is asked for once). Dark map in the blue and red schemes, normal map in yellow. Pinch to
+  zoom, drag to look around, the ◎ button re-centres on you. NAVIGATE (or a tap on the bottom bar) opens your
+  navigation app full screen; Home brings you back. Hold the bottom bar for 2 seconds to choose Google Maps,
+  Waze or any other navigation app found on the head unit (remembered). Android only lets system apps embed
+  another app's screen, which is why Google Maps or Waze themselves can't sit inside the panel.
 - Top right panel: the gauge. CUSTOMIZE and OBD DIAG open inside the same panel; BACK returns to the gauges.
 - Bottom right panel: your radio faceplate image with black backgrounds; the panel is sized to fit it.
   The cassette window is replaced by a second LCD with a live equalizer: stacked squares, 20 bands x 5 rows,
@@ -79,6 +74,8 @@ blue clock and blue dock icons, laid out like the original head unit theme.
   black accents and text (radio buttons inverted: black with yellow, plus both LCD screens; the VOL knob and the cassette window stay yellow).
   The accent colors the clock, gauge bars, dock icons, EXIT THEME and highlights.
   Each scheme has its own launcher artwork: theme_bg(_red|_yellow).png and theme_icons(_red|_yellow).png.
+- Screen size: designed at 1280 x 720. Larger 16:9 screens get the theme scaled up to fill them; screens with
+  another ratio get it scaled to fit without stretching, centred, with the scheme background at the sides.
 - Dock, left to right: EXIT THEME, Google Maps, the all apps menu, the head unit's theme app, the radio app.
   The launcher finds the theme and radio apps by their usual package or app names (`DockApps.kt`). If it
   can't find one, the first tap asks you to pick the app. Long-press an app icon to pick a different app.

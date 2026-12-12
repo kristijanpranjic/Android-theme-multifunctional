@@ -61,6 +61,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mazdamfd.GaugeApp
 import com.example.mazdamfd.MfdViewModel
 import com.example.mazdamfd.Schemes
+import com.example.mazdamfd.ThemeScheme
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.border
 
 /**
  * Black / red / white car home screen with the Mazda MFD gauge in the top right panel.
@@ -71,15 +74,10 @@ class LauncherActivity : ComponentActivity() {
     private lateinit var nav: NavApps
     private lateinit var media: MediaWatcher
     private lateinit var dock: DockApps
-    /** Screen position of the left panel, measured by the panel itself. */
-    private var navBounds: Rect? = null
-    private var lastNavOpen = 0L
 
     override fun onResume() {
         super.onResume()
         media.start()                     // re-checks Notification access after Settings
-        // With freeform windows on, put the navigation app back into the left panel whenever Home shows
-        window.decorView.postDelayed({ reopenNav() }, 400)
     }
     override fun onDestroy() { super.onDestroy(); media.stop() }
 
@@ -107,19 +105,11 @@ class LauncherActivity : ComponentActivity() {
         finishAndRemoveTask()
     }
 
-    private fun reopenNav() {
-        val pkg = nav.chosen ?: return
-        val bounds = navBounds ?: return
-        if (!nav.freeformEnabled() || System.currentTimeMillis() - lastNavOpen < 3000) return
-        lastNavOpen = System.currentTimeMillis()
-        nav.openInPanel(pkg, bounds)
-    }
-
+    /** NAVIGATE: opens the chosen navigation app full screen; Home brings you back to the theme. */
     private fun openNav(pkg: String) {
-        lastNavOpen = System.currentTimeMillis()
-        if (!nav.openInPanel(pkg, navBounds) && !nav.freeformEnabled()) {
-            Toast.makeText(this, "Opened full screen. Turn on freeform windows to keep it in the panel (see README).", Toast.LENGTH_LONG).show()
-        }
+        val i = packageManager.getLaunchIntentForPackage(pkg)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (i == null || runCatching { startActivity(i) }.isFailure)
+            Toast.makeText(this, "Couldn't open the navigation app", Toast.LENGTH_SHORT).show()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -153,7 +143,7 @@ class LauncherActivity : ComponentActivity() {
                 },
                 onDockLongPress = { slot -> if (slot != DockSlot.ALL_APPS) pickFor = slot },
                 mapsPanel = {
-                    NavPanel(nav, onBounds = { navBounds = it; reopenNav() }, onOpen = { openNav(it) })
+                    NavPanel(nav, onOpen = { openNav(it) })
                 },
                 gauge = { GaugeApp(vm) },
                 music = nowPlaying,
@@ -222,60 +212,59 @@ private fun AppDrawer(title: String?, onPick: ((String) -> Unit)?, onClose: () -
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NavPanel(nav: NavApps, onBounds: (Rect) -> Unit, onOpen: (String) -> Unit) {
+private fun NavPanel(nav: NavApps, onOpen: (String) -> Unit) {
     val ctx = LocalContext.current
     var version by remember { mutableStateOf(0) }
     val app = remember(version) { nav.chosenApp() }
     var choices by remember { mutableStateOf<List<NavApp>?>(null) }
+    val handle = remember { MapHandle() }
+    val scheme = Schemes.current
 
     fun choose() {
         val list = nav.installed()
         if (list.isEmpty()) Toast.makeText(ctx, "No navigation app found. Install Google Maps or Waze.", Toast.LENGTH_LONG).show()
         else choices = list
     }
+    fun navigate() { val a = app; if (a == null) choose() else onOpen(a.packageName) }
 
-    // The app window covers the upper part (the "app area"); the bar at the bottom stays ours, so a
-    // 2 second hold there can always change the app, even while the app is showing.
-    Column(Modifier.fillMaxSize().background(Schemes.current.bg)) {
-        Column(
-            Modifier.weight(1f).fillMaxWidth()
-                .onGloballyPositioned { c ->
-                    val b = c.boundsInWindow()
-                    onBounds(Rect(b.left.toInt(), b.top.toInt(), b.right.toInt(), b.bottom.toInt()))
-                }
-                .holdToChange(onTap = { val a = app; if (a == null) choose() else onOpen(a.packageName) }, onHold = { choose() }),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (app == null) {
-                Text("NAVIGATION", color = Schemes.current.ink, fontSize = 19.sp)
-                Text("Tap to choose Google Maps, Waze or another app", color = CarTheme.Muted, fontSize = 13.sp)
-            } else {
-                val icon = remember(app.packageName) { app.icon.toBitmap(192, 192).asImageBitmap() }
-                Image(icon, null, Modifier.size(96.dp))
-                Text(app.label, color = Schemes.current.ink, fontSize = 19.sp, modifier = Modifier.padding(top = 10.dp))
-                Text(
-                    if (nav.freeformEnabled()) "Tap to open it in this panel" else "Tap to open (full screen until freeform windows are on)",
-                    color = CarTheme.Muted, fontSize = 13.sp, textAlign = TextAlign.Center,
-                )
-            }
+    // A real map lives inside the panel (Android does not let a launcher embed Google Maps or Waze).
+    // NAVIGATE hands over to the chosen navigation app; a 2 second hold on the bar changes that app.
+    Column(Modifier.fillMaxSize().background(scheme.bg)) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            OsmMap(Modifier.fillMaxSize(), dark = scheme != ThemeScheme.YELLOW, handle = handle)
+            // re-centre on your position
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(10.dp).size(44.dp)
+                    .background(scheme.bg.copy(alpha = 0.85f)).border(2.dp, scheme.line)
+                    .clickable { handle.recenter() },
+                contentAlignment = Alignment.Center,
+            ) { Text("◎", color = scheme.accent, fontSize = 24.sp) }
         }
-        // bottom bar: app name + hold hint
+        // bottom bar: chosen app + NAVIGATE; hold 2 s anywhere on it to change the app
         Row(
-            Modifier.fillMaxWidth().height(30.dp).background(Schemes.current.bg)
-                .holdToChange(onTap = { app?.let { onOpen(it.packageName) } ?: choose() }, onHold = { choose() })
-                .padding(horizontal = 12.dp),
+            Modifier.fillMaxWidth().height(44.dp).background(scheme.bg)
+                .holdToChange(onTap = { navigate() }, onHold = { choose() })
+                .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(app?.label ?: "Navigation", color = Schemes.current.ink, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Text("Hold 2 s to change app", color = CarTheme.Red, fontSize = 12.sp)
+            if (app != null) {
+                val icon = remember(app.packageName) { app.icon.toBitmap(96, 96).asImageBitmap() }
+                Image(icon, null, Modifier.size(26.dp))
+            }
+            Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                Text(app?.label ?: "Choose navigation app", color = scheme.ink, fontSize = 13.sp)
+                Text("Hold 2 s to change app", color = CarTheme.Muted, fontSize = 10.sp)
+            }
+            Box(Modifier.border(2.dp, scheme.accent).padding(horizontal = 14.dp, vertical = 6.dp)) {
+                Text("NAVIGATE", color = scheme.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
         }
     }
 
     choices?.let { list ->
         Dialog(onDismissRequest = { choices = null }) {
-            Column(Modifier.background(Schemes.current.bg).padding(16.dp)) {
-                Text("Choose your navigation app", color = Schemes.current.ink, fontSize = 16.sp,
+            Column(Modifier.background(scheme.bg).padding(16.dp)) {
+                Text("Choose your navigation app", color = scheme.ink, fontSize = 16.sp,
                     modifier = Modifier.padding(bottom = 8.dp))
                 for (a in list) {
                     Row(
@@ -283,12 +272,11 @@ private fun NavPanel(nav: NavApps, onBounds: (Rect) -> Unit, onOpen: (String) ->
                             choices = null
                             nav.chosen = a.packageName
                             version++
-                            onOpen(a.packageName)
                         }.padding(vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Image(remember(a.packageName) { a.icon.toBitmap(96, 96).asImageBitmap() }, null, Modifier.size(40.dp))
-                        Text(a.label, color = Schemes.current.ink, fontSize = 15.sp, modifier = Modifier.padding(start = 14.dp))
+                        Text(a.label, color = scheme.ink, fontSize = 15.sp, modifier = Modifier.padding(start = 14.dp))
                     }
                 }
             }
