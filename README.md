@@ -1,4 +1,4 @@
-# Mazda MFD (Mazda 6 GG 2007 -> R34-style red linear gauges)
+# ANDROID AUTO THEME (Inspired by NISSAN SKYLINE R34 GTR MFD display, enhanced with more stuff)
 
 Kotlin + Jetpack Compose app. Reads the car through a Bluetooth ELM327 OBD-II adapter
 (standard mode 01 PIDs over the car's CAN bus) and draws 7 white-framed rows with red bars,
