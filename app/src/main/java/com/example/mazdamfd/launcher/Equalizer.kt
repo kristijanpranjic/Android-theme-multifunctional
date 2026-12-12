@@ -39,10 +39,10 @@ class AudioSpectrum {
     var active by mutableStateOf(false)
         private set
 
-    fun start() {
+    fun start(session: Int = 0) {
         if (viz != null) return
         active = runCatching {
-            val v = Visualizer(0)
+            val v = Visualizer(session)
             v.enabled = false
             v.captureSize = Visualizer.getCaptureSizeRange()[1].coerceAtMost(1024)
             v.setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
@@ -78,10 +78,11 @@ class AudioSpectrum {
  * like segments of a real LCD.
  */
 @Composable
-fun SquareEqualizer(modifier: Modifier, color: Color, playing: Boolean, permissionGranted: Boolean) {
+fun SquareEqualizer(modifier: Modifier, color: Color, playing: Boolean, permissionGranted: Boolean, sessionId: Int = 0) {
     val spectrum = remember { AudioSpectrum() }
-    DisposableEffect(permissionGranted) {
-        if (permissionGranted) spectrum.start()
+    // sessionId: the radio's MP3 player in music mode, 0 (everything the head unit plays) otherwise
+    DisposableEffect(permissionGranted, sessionId) {
+        if (permissionGranted) spectrum.start(sessionId)
         onDispose { spectrum.stop() }
     }
     // fallback when the output mix can't be read: a music-like animation while something plays

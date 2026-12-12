@@ -1,4 +1,4 @@
-# ANDROID AUTO THEME (Inspired by NISSAN SKYLINE R34 GTR MFD display, enhanced with more stuff)
+# Mazda MFD (Mazda 6 GG 2007 -> R34-style red linear gauges)
 
 Kotlin + Jetpack Compose app. Reads the car through a Bluetooth ELM327 OBD-II adapter
 (standard mode 01 PIDs over the car's CAN bus) and draws 7 white-framed rows with red bars,
@@ -61,19 +61,29 @@ blue clock and blue dock icons, laid out like the original head unit theme.
   Waze or any other navigation app found on the head unit (remembered). Android only lets system apps embed
   another app's screen, which is why Google Maps or Waze themselves can't sit inside the panel.
 - Top right panel: the gauge. CUSTOMIZE and OBD DIAG open inside the same panel; BACK returns to the gauges.
-- Bottom right panel: your radio faceplate image with black backgrounds; the panel is sized to fit it.
-  The cassette window is replaced by a second LCD with a live equalizer: stacked squares, 20 bands x 5 rows,
-  in the scheme's accent color, reacting to whatever is playing (Android Visualizer on the output mix).
-  The first tap on it asks for audio access (Android calls it "Microphone"; nothing is recorded). If the
-  head unit blocks the output mix, the equalizer animates while music plays instead. Later taps open the music app.
-  Buttons: DAB / SD-BAND = radio app, phone = Bluetooth phone app, SRC-OFF / main display /
-  LIST / DISP / EJECT / 3 / 5 / 6 = open the music app, |<< >>| and 1 / 2 = previous / next track,
-  4 = play / pause, VOL knob = tap the upper half for louder and the lower half for quieter.
-- COLOR SCHEME panel (right of the radio): three swatches, only one active at a time and remembered after a
-  restart. BLUE = black background with blue accents, RED = black with red, YELLOW = yellow background with
-  black accents and text (radio buttons inverted: black with yellow, plus both LCD screens; the VOL knob and the cassette window stay yellow).
-  The accent colors the clock, gauge bars, dock icons, EXIT THEME and highlights.
-  Each scheme has its own launcher artwork: theme_bg(_red|_yellow).png and theme_icons(_red|_yellow).png.
+- Bottom right panel: the radio, with two modes. SRC switches between them.
+  - Music mode plays MP3 files from the head unit's storage. LIST (or a tap on the main display) opens a
+    window (folder and note icons, track counts and song lengths, 5 rows at a time, swipe to scroll) with the folders that contain MP3s. Tap a folder for its songs, and tap a song to play it (the
+    window closes). |<< >>| = previous / next song in that folder; the next song starts by itself.
+    EJECT = pause, again = play. Music keeps playing behind other apps (small "Music playing" notification).
+    The first LIST asks for access to audio files.
+  - Aerial radio mode: BAND/DIM = AM <-> FM. |<< >>| = 0.1 MHz down / up (9 kHz on AM); hold to step fast.
+    Preset buttons 1-6: hold 2 s to save the current station, tap to tune to it. EJECT = radio off, again = on.
+    The tuner belongs to the head unit and Android only lets system apps drive it directly, so the theme
+    controls the head unit's own radio app (the one used by the dock's radio icon) through its media session:
+    it asks it for the frequency, starts / stops it and shows the station name it reports. This needs
+    Notification access (same as before). How well tuning works depends on that radio app.
+  - Lower LCD line (dot-matrix): frequency and station name in radio mode, song title in music mode; text
+    that doesn't fit slides left to its end and back right. The clock above stays as it is.
+  - Upper LCD: equalizer of stacked squares, reacting to the MP3 player in music mode and to the head
+    unit's sound otherwise. The first tap on it asks for audio access ("Microphone"; nothing is recorded).
+  - VOL knob: upper half = louder, lower half = quieter. DAB = head unit radio app, phone = phone app,
+    DISP = the head unit's music app.
+- COLOR SCHEME panel (right of the radio): six swatches in two rows, only one active at a time and remembered
+  after a restart. BLUE, RED, VIOLET, GREEN and ORANGE = black background with that accent; RRT4 = yellow
+  background with black accents and text (radio buttons and both LCDs inverted: black with yellow).
+  The accent colors the clock, gauge bars, dock icons, EXIT THEME, radio and highlights.
+  Each scheme has its own launcher artwork: theme_bg(_red|_yellow|_violet|_green|_orange).png and theme_icons(...).png.
 - Screen size: designed at 1280 x 720. Larger 16:9 screens get the theme scaled up to fill them; screens with
   another ratio get it scaled to fit without stretching, centred, with the scheme background at the sides.
 - Dock, left to right: EXIT THEME, Google Maps, the all apps menu, the head unit's theme app, the radio app.

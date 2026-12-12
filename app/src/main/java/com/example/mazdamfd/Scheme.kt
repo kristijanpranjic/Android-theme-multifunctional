@@ -23,8 +23,14 @@ enum class ThemeScheme(
         R.drawable.theme_bg, R.drawable.theme_icons),
     RED("RED", Color.Black, Color(0xFFFF1A12), Color.White, Color(0xFFD8D8D8),
         R.drawable.theme_bg_red, R.drawable.theme_icons_red),
-    YELLOW("YELLOW", Color(0xFFF5C400), Color.Black, Color.Black, Color.Black,
-        R.drawable.theme_bg_yellow, R.drawable.theme_icons_yellow);
+    YELLOW("RRT4", Color(0xFFF5C400), Color.Black, Color.Black, Color.Black,
+        R.drawable.theme_bg_yellow, R.drawable.theme_icons_yellow),
+    VIOLET("VIOLET", Color.Black, Color(0xFFA66BFF), Color.White, Color(0xFFD8D8D8),
+        R.drawable.theme_bg_violet, R.drawable.theme_icons_violet),
+    GREEN("GREEN", Color.Black, Color(0xFF3CE070), Color.White, Color(0xFFD8D8D8),
+        R.drawable.theme_bg_green, R.drawable.theme_icons_green),
+    ORANGE("ORANGE", Color.Black, Color(0xFFFF8C1A), Color.White, Color(0xFFD8D8D8),
+        R.drawable.theme_bg_orange, R.drawable.theme_icons_orange);
 }
 
 object Schemes {

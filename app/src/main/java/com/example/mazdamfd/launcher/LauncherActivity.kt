@@ -74,12 +74,13 @@ class LauncherActivity : ComponentActivity() {
     private lateinit var nav: NavApps
     private lateinit var media: MediaWatcher
     private lateinit var dock: DockApps
+    private lateinit var radio: RadioEngine
 
     override fun onResume() {
         super.onResume()
         media.start()                     // re-checks Notification access after Settings
     }
-    override fun onDestroy() { super.onDestroy(); media.stop() }
+    override fun onDestroy() { super.onDestroy(); media.stop(); radio.release() }
 
     /**
      * EXIT THEME: switches this home screen off, stops the gauge connection and goes back to the head
@@ -118,6 +119,9 @@ class LauncherActivity : ComponentActivity() {
         nav = NavApps(this)
         media = MediaWatcher(applicationContext)
         dock = DockApps(this)
+        radio = RadioEngine(applicationContext, HeadUnitTuner(applicationContext) {
+            dock.resolve(DockSlot.RADIO)?.let { it.component?.packageName ?: it.`package` }
+        })
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -151,6 +155,7 @@ class LauncherActivity : ComponentActivity() {
                     playPause = media::playPause, next = media::next, previous = media::previous,
                     openApp = media::openApp, grantAccess = media::openAccessSettings,
                 ),
+                radio = radio,
             )
             if (drawer) {
                 BackHandler { drawer = false }
