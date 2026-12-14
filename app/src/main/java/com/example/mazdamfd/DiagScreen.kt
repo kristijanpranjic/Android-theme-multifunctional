@@ -43,7 +43,7 @@ fun DiagScreen(vm: MfdViewModel, onBack: () -> Unit) {
             val mil = diag.milOn
             Text(
                 when (mil) { true -> "CHECK ENGINE: ON"; false -> "CHECK ENGINE: OFF"; null -> "CHECK ENGINE: --" },
-                color = if (mil == true) Red else Color(0xFF9A9A9A),
+                color = if (mil == true) Red else Schemes.current.muted,
                 fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = font,
                 modifier = Modifier.padding(end = 12.dp),
             )
@@ -65,7 +65,7 @@ fun DiagScreen(vm: MfdViewModel, onBack: () -> Unit) {
                         diag.scanned -> "NO TROUBLE CODES"
                         else -> "No scan yet"
                     },
-                    color = if (diag.scanned && !diag.busy) Ink else Color(0xFF9A9A9A),
+                    color = if (diag.scanned && !diag.busy) Ink else Schemes.current.muted,
                     fontSize = 18.sp, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Bold, fontFamily = font,
                     modifier = Modifier.align(Alignment.Center),
                 )
@@ -73,7 +73,7 @@ fun DiagScreen(vm: MfdViewModel, onBack: () -> Unit) {
                 LazyColumn(Modifier.fillMaxSize().padding(4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     items(diag.codes) { dtc ->
                         Row(
-                            Modifier.fillMaxWidth().height(46.dp).border(1.dp, Color(0xFF555555))
+                            Modifier.fillMaxWidth().height(46.dp).border(1.dp, Line)
                                 .clickable {
                                     val q = Uri.encode("${dtc.code} Mazda 6 ${dtc.meaning}")
                                     runCatching {
@@ -87,16 +87,16 @@ fun DiagScreen(vm: MfdViewModel, onBack: () -> Unit) {
                             Text(dtc.code, color = Ink, fontSize = 22.sp, fontStyle = FontStyle.Italic,
                                 fontWeight = FontWeight.Bold, fontFamily = font, modifier = Modifier.width(92.dp))
                             Box(
-                                Modifier.width(84.dp).border(1.dp, if (dtc.kind == DtcKind.STORED) Red else Color(0xFF9A9A9A))
+                                Modifier.width(84.dp).border(1.dp, if (dtc.kind == DtcKind.STORED) Red else Schemes.current.muted)
                                     .padding(vertical = 3.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(dtc.kind.label, color = if (dtc.kind == DtcKind.STORED) Red else Color(0xFFBBBBBB),
+                                Text(dtc.kind.label, color = if (dtc.kind == DtcKind.STORED) Red else Schemes.current.muted,
                                     fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
                             Text(dtc.meaning, color = Ink, fontSize = 14.sp, fontFamily = font, maxLines = 2,
                                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 12.dp))
-                            Text("›", color = Color(0xFF9A9A9A), fontSize = 22.sp)
+                            Text("›", color = Schemes.current.muted, fontSize = 22.sp)
                         }
                     }
                 }

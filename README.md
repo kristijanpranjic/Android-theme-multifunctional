@@ -54,39 +54,56 @@ In DEMO mode the page shows example codes.
 The app also installs a home screen launcher, "Mazda MFD Home" (`launcher/`): black background, white text,
 blue clock and blue dock icons, laid out like the original head unit theme.
 - After installing, press Home on the head unit, pick "Mazda MFD Home", then "Always".
-- Left panel: a live OpenStreetMap map drawn inside the panel (no API key), following your position
-  (location access is asked for once). Dark map in the blue and red schemes, normal map in yellow. Pinch to
+- Left panel: a live map drawn inside the panel (no API key), following your position.
+  Offline maps (no internet needed): download a Mapsforge .map file for your area, e.g. Croatia from
+  download.mapsforge.org (maps > v5 > europe > croatia.map), copy it to the head unit (USB stick or phone),
+  then tap MAP FILE in the top left of the map and pick it. It is copied into the app once and used from then on
+  (the button then says OFFLINE MAP; tap it to add or replace maps). Without a .map file the map loads
+  OpenStreetMap tiles over the internet. Map data © OpenStreetMap contributors.
+  Location access is asked for once. Dark map in the blue and red schemes, normal map in yellow. Pinch to
   zoom, drag to look around, the ◎ button re-centres on you. NAVIGATE (or a tap on the bottom bar) opens your
   navigation app full screen; Home brings you back. Hold the bottom bar for 2 seconds to choose Google Maps,
   Waze or any other navigation app found on the head unit (remembered). Android only lets system apps embed
   another app's screen, which is why Google Maps or Waze themselves can't sit inside the panel.
 - Top right panel: the gauge. CUSTOMIZE and OBD DIAG open inside the same panel; BACK returns to the gauges.
-- Bottom right panel: the radio, with two modes. SRC switches between them.
+- Bottom right panel (x 530-1243, y 505-700, 20 px above the screen edge; the gauge panel above reaches down to
+  y 486): the radio, scaled up with its aspect ratio kept, with two modes. SRC switches between them.
   - Music mode plays MP3 files from the head unit's storage. LIST (or a tap on the main display) opens a
-    window (folder and note icons, track counts and song lengths, 5 rows at a time, swipe to scroll) with the folders that contain MP3s. Tap a folder for its songs, and tap a song to play it (the
-    window closes). |<< >>| = previous / next song in that folder; the next song starts by itself.
+    window (folder and note icons, track counts and song lengths, 5 rows at a time, swipe to scroll) with the folders that contain MP3s. Tap a folder for its songs (BACK, top right, returns to the
+    folders), and tap a song to play it (the window closes). |<< >>| = previous / next song in that folder; the next song starts by itself.
     EJECT = pause, again = play. Music keeps playing behind other apps (small "Music playing" notification).
     The first LIST asks for access to audio files.
   - Aerial radio mode: BAND/DIM = AM <-> FM. |<< >>| = 0.1 MHz down / up (9 kHz on AM); hold to step fast.
     Preset buttons 1-6: hold 2 s to save the current station, tap to tune to it. EJECT = radio off, again = on.
+    Topway TS10 units (UIS7862, e.g. Justnavi T10): the theme drives the tuner directly through the MCU
+    (android.tw.john.TWUtil), with no radio app in between: exact tuning, seek, station name (RDS) on the LCD,
+    and the frequency follows changes made in the stock radio app. Other head units use the fallback below.
+    Steering wheel keys (mapped in the head unit's steering wheel settings): NEXT / PREV = same as |<< >>|
+    (0.1 MHz in radio mode, next / previous song in music mode), PLAY/PAUSE = EJECT; on Topway units a long
+    press of NEXT / PREV seeks to the next station. VOL and MUTE are handled by the head unit itself.
     The tuner belongs to the head unit and Android only lets system apps drive it directly, so the theme
-    controls the head unit's own radio app (the one used by the dock's radio icon) through its media session:
-    it asks it for the frequency, starts / stops it and shows the station name it reports. This needs
-    Notification access (same as before). How well tuning works depends on that radio app.
+    controls the head unit's own radio app (the one opened by DAB) through its media session. Switching to
+    radio mode opens that app for 2 seconds so the tuner powers up from the car's antenna, then the theme comes
+    back. If the radio app accepts exact frequencies, |<< >>| step 0.1 MHz; otherwise they seek to the next
+    station and the LCD shows the station the radio app reports. If something is missing the LCD says what
+    (no radio app: tap DAB to pick it; no Notification access: tap DISP).
   - Lower LCD line (dot-matrix): frequency and station name in radio mode, song title in music mode; text
-    that doesn't fit slides left to its end and back right. The clock above stays as it is.
+    that doesn't fit slides left to its end and back right. The clock above shows the real time.
   - Upper LCD: equalizer of stacked squares, reacting to the MP3 player in music mode and to the head
     unit's sound otherwise. The first tap on it asks for audio access ("Microphone"; nothing is recorded).
   - VOL knob: upper half = louder, lower half = quieter. DAB = head unit radio app, phone = phone app,
     DISP = the head unit's music app.
-- COLOR SCHEME panel (right of the radio): six swatches in two rows, only one active at a time and remembered
+- COLOR SCHEME: the palette button in the dock opens a small window with seven swatches; tap one to switch. Only one is active at a time, and it is remembered
   after a restart. BLUE, RED, VIOLET, GREEN and ORANGE = black background with that accent; RRT4 = yellow
   background with black accents and text (radio buttons and both LCDs inverted: black with yellow).
   The accent colors the clock, gauge bars, dock icons, EXIT THEME, radio and highlights.
   Each scheme has its own launcher artwork: theme_bg(_red|_yellow|_violet|_green|_orange).png and theme_icons(...).png.
+  PS1 = grey-blue background (#9299a9), black frames and text, gauge bars #f69dc8, radio blue #6be4df,
+  dock icons and EXIT THEME #f75f66 with a thin black outline, black radio plate, NAVIGATE and the OBD buttons black with #9299a9 text.
 - Screen size: designed at 1280 x 720. Larger 16:9 screens get the theme scaled up to fill them; screens with
   another ratio get it scaled to fit without stretching, centred, with the scheme background at the sides.
-- Dock, left to right: EXIT THEME, Google Maps, the all apps menu, the head unit's theme app, the radio app.
+- Dock, left to right: EXIT THEME, navigation (hold to pick another navigation app), all installed apps, and the
+  palette button that opens the COLOR SCHEME window.
   The launcher finds the theme and radio apps by their usual package or app names (`DockApps.kt`). If it
   can't find one, the first tap asks you to pick the app. Long-press an app icon to pick a different app.
   The white cube opens Android settings.

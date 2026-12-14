@@ -49,6 +49,10 @@ fun MusicListDialog(radio: RadioEngine, scheme: ThemeScheme, onClose: () -> Unit
                 if (f != null) Text("‹ ", color = scheme.accent, fontSize = 22.sp, modifier = Modifier.clickable { open = null })
                 Text(f?.name ?: "MUSIC FOLDERS", color = scheme.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                // songs: BACK (top right, above the scrollbar) returns to the folder list
+                if (f != null) Text("BACK", color = scheme.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 10.dp).border(2.dp, scheme.accent).clickable { open = null }
+                        .padding(horizontal = 12.dp, vertical = 6.dp))
                 Text("✕", color = scheme.ink, fontSize = 18.sp, modifier = Modifier.clickable(onClick = onClose).padding(start = 12.dp))
             }
             // 5 rows visible (44 dp each); more scroll, with a thin scrollbar on the right

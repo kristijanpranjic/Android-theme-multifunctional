@@ -9,7 +9,9 @@ import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.MediaPlayer
 import android.media.session.MediaController
+import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -51,6 +53,77 @@ class RadioEngine(private val ctx: Context, private val tuner: HeadUnitTuner) {
         private set
     val stationName: String? get() = tuner.stationName
 
+    /**
+     * Steering wheel keys: the head unit sends NEXT / PREV / PLAY-PAUSE as media keys to the app that
+     * plays audio. This session receives them for both modes. On Topway units the radio also gets the
+     * wheel keys straight from the MCU (see [TopwayRadio.onKey]).
+     */
+    private val session = MediaSession(ctx, "MazdaMFDRadio").apply {
+        setCallback(object : MediaSession.Callback() {
+            override fun onSkipToNext() = step(+1)
+            override fun onSkipToPrevious() = step(-1)
+            override fun onPlay() { if (!on) eject() }
+            override fun onPause() { if (on) eject() }
+            override fun onStop() { if (on) eject() }
+            override fun onFastForward() = seek(+1)
+            override fun onRewind() = seek(-1)
+            override fun onMediaButtonEvent(intent: Intent): Boolean {
+                val e = intent.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT) ?: return false
+                if (e.action != KeyEvent.ACTION_DOWN) return true
+                when (e.keyCode) {
+                    KeyEvent.KEYCODE_MEDIA_NEXT -> step(+1)
+                    KeyEvent.KEYCODE_MEDIA_PREVIOUS -> step(-1)
+                    KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> eject()
+                    KeyEvent.KEYCODE_MEDIA_PLAY -> if (!on) eject()
+                    KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_STOP -> if (on) eject()
+                    KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> seek(+1)
+                    KeyEvent.KEYCODE_MEDIA_REWIND -> seek(-1)
+                    else -> return super.onMediaButtonEvent(intent)
+                }
+                return true
+            }
+        })
+        isActive = true
+    }
+
+    /** Tells the system what's playing, so the wheel keys come to this app. */
+    private fun sync() {
+        val st = if (on) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED
+        session.setPlaybackState(PlaybackState.Builder()
+            .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
+                PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_STOP or
+                PlaybackState.ACTION_FAST_FORWARD or PlaybackState.ACTION_REWIND)
+            .setState(st, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f).build())
+        session.setMetadata(MediaMetadata.Builder()
+            .putString(MediaMetadata.METADATA_KEY_TITLE, if (mode == RadioMode.MUSIC) song?.title ?: "Music" else stationName ?: band.format(freq))
+            .build())
+        if (on && !session.isActive) session.isActive = true
+    }
+
+    /** Long press on the wheel (Topway): seek to the next / previous station in radio mode. */
+    fun seek(dir: Int) {
+        if (mode == RadioMode.RADIO) { if (on) tuner.seek(dir) } else step(dir)
+    }
+
+    init {
+        tuner.onKey = { code -> when (code) {   // Topway wheel keys sent to the radio source
+            3 -> { step(+1); true }
+            4 -> { step(-1); true }
+            9 -> { seek(+1); true }
+            10 -> { seek(-1); true }
+            else -> false
+        } }
+        android.os.Handler(android.os.Looper.getMainLooper()).post { sync() }   // after all state is set up
+        tuner.onFreq = { f ->
+            val b = if (f >= 30000) Band.FM else Band.AM
+            if (f in b.min..b.max && (f != freq || b != band)) {
+                band = b; freq = f
+                prefs.edit().putString("band", b.name).putInt("freq_${b.name}", f).apply()
+            }
+            sync()
+        }
+    }
+
     // ---- music ----
     var folders by mutableStateOf<List<MusicFolder>>(emptyList())
         private set
@@ -68,7 +141,12 @@ class RadioEngine(private val ctx: Context, private val tuner: HeadUnitTuner) {
 
     /** Text for the lower LCD line. */
     val lcdText: String get() = when (mode) {
-        RadioMode.RADIO -> if (!on) "RADIO OFF" else "${band.label} ${band.format(freq)}" + (stationName?.let { "  $it" } ?: "")
+        RadioMode.RADIO -> when {
+            !on -> "RADIO OFF"
+            tuner.status != null -> tuner.status!!
+            !tuner.canTune -> stationName ?: "${band.label} RADIO"          // radio app picks the frequency itself
+            else -> "${band.label} ${band.format(freq)}" + (stationName?.let { "  $it" } ?: "")
+        }
         RadioMode.MUSIC -> song?.let { (if (playing) "" else "PAUSE  ") + it.title } ?: "MUSIC - PRESS LIST"
     }
 
@@ -78,6 +156,7 @@ class RadioEngine(private val ctx: Context, private val tuner: HeadUnitTuner) {
         if (mode == RadioMode.RADIO) { tuner.stop(); mode = RadioMode.MUSIC; on = song != null; if (on) resume() }
         else { pauseMusic(); mode = RadioMode.RADIO; on = true; tuner.start(band, freq) }
         prefs.edit().putString("mode", mode.name).apply()
+        sync()
     }
 
     /** BAND / DIM: AM <-> FM, aerial radio mode only. */
@@ -93,6 +172,7 @@ class RadioEngine(private val ctx: Context, private val tuner: HeadUnitTuner) {
     fun step(dir: Int) {
         when (mode) {
             RadioMode.RADIO -> {
+                if (on && !tuner.canTune) { tuner.seek(dir); return }
                 var f = freq + dir * band.step
                 if (f > band.max) f = band.min
                 if (f < band.min) f = band.max
@@ -127,6 +207,7 @@ class RadioEngine(private val ctx: Context, private val tuner: HeadUnitTuner) {
             RadioMode.MUSIC -> if (playing) pauseMusic() else resume()
             RadioMode.RADIO -> { on = !on; if (on) tuner.start(band, freq) else tuner.stop() }
         }
+        sync()
     }
 
     // ---------------------------------------------------------------- music
@@ -158,6 +239,7 @@ class RadioEngine(private val ctx: Context, private val tuner: HeadUnitTuner) {
         if (!requestFocus()) return
         p.start(); playing = true; on = true
         PlaybackService.keepAlive(ctx, true)
+        sync()
     }
 
     private fun pauseMusic() {
@@ -165,6 +247,7 @@ class RadioEngine(private val ctx: Context, private val tuner: HeadUnitTuner) {
         playing = false
         if (mode == RadioMode.MUSIC) on = false
         PlaybackService.keepAlive(ctx, false)
+        sync()
     }
 
     /** Restores the last folder and song (paused) once the music permission is there. */
@@ -175,7 +258,7 @@ class RadioEngine(private val ctx: Context, private val tuner: HeadUnitTuner) {
         folder = fo; index = prefs.getInt("index", 0).coerceIn(0, (fo.songs.size - 1).coerceAtLeast(0))
     }
 
-    fun release() { player?.release(); player = null; playing = false; PlaybackService.keepAlive(ctx, false) }
+    fun release() { player?.release(); player = null; playing = false; PlaybackService.keepAlive(ctx, false); session.release() }
 
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) pauseMusic()
@@ -197,12 +280,35 @@ class RadioEngine(private val ctx: Context, private val tuner: HeadUnitTuner) {
  * starts and stops it, and reads the station name it publishes. Needs Notification access, like the music panel.
  * How much works depends on the radio app; most head unit radio apps support play / stop / next / previous.
  */
-class HeadUnitTuner(private val ctx: Context, private val radioPackage: () -> String?) {
+class HeadUnitTuner(
+    private val ctx: Context,
+    private val radioPackage: () -> String?,
+    /** Brings the theme back to the front after the radio app was opened to power up the tuner. */
+    private val bringBack: () -> Unit,
+) {
     private val msm = ctx.getSystemService(MediaSessionManager::class.java)
     private val listener = ComponentName(ctx, MediaListener::class.java)
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private var controller: MediaController? = null
     var stationName by mutableStateOf<String?>(null)
         private set
+    /** Why the radio can't play right now (shown on the LCD), or null when it's fine. */
+    var status by mutableStateOf<String?>(null)
+        private set
+    /** True when the radio app accepts an exact frequency; otherwise |<< >>| seek to the next station. */
+    var canTune by mutableStateOf(true)
+        private set
+    /** Topway TS10 units: the tuner is driven directly through the MCU (no radio app needed). */
+    private val topway: TopwayRadio? = TopwayRadio.open()
+    /** Frequency (kHz) the tuner reports after a seek or a change from the stock radio app. */
+    var onFreq: ((Int) -> Unit)? = null
+    /** Steering wheel key codes forwarded by the Topway MCU; return true when handled. */
+    var onKey: ((Int) -> Boolean)? = null
+
+    init {
+        topway?.onState = { f, name -> stationName = name; onFreq?.invoke(f) }
+        topway?.onKey = { code -> onKey?.invoke(code) ?: false }
+    }
 
     private val callback = object : MediaController.Callback() {
         override fun onMetadataChanged(metadata: MediaMetadata?) { stationName = nameOf(metadata) }
@@ -211,6 +317,8 @@ class HeadUnitTuner(private val ctx: Context, private val radioPackage: () -> St
     private fun nameOf(m: MediaMetadata?): String? =
         (m?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE) ?: m?.getString(MediaMetadata.METADATA_KEY_TITLE))
             ?.trim()?.takeIf { it.isNotEmpty() }
+
+    private fun hasAccess() = androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
 
     private fun session(): MediaController? {
         val pkg = radioPackage() ?: return null
@@ -221,6 +329,7 @@ class HeadUnitTuner(private val ctx: Context, private val radioPackage: () -> St
             c?.registerCallback(callback)
             stationName = nameOf(c?.metadata)
         }
+        if (c != null) canTune = (c.playbackState?.actions ?: 0L) and android.media.session.PlaybackState.ACTION_PLAY_FROM_SEARCH != 0L
         return c
     }
 
@@ -234,26 +343,62 @@ class HeadUnitTuner(private val ctx: Context, private val radioPackage: () -> St
         }
     }
 
+    /**
+     * Switches the aerial radio on. On most head units the tuner only powers up when their radio app runs,
+     * so if it isn't running yet, the radio app is opened for 2 seconds and the theme comes back on top.
+     */
     fun start(band: Band, freq: Int) {
+        topway?.let { status = null; canTune = true; it.start(); main.postDelayed({ it.tune(freq) }, 300); return }
+        val pkg = radioPackage()
+        status = when {
+            pkg == null -> "NO RADIO APP - TAP DAB TO PICK IT"
+            !hasAccess() -> "ALLOW NOTIFICATION ACCESS - TAP DISP"
+            else -> null
+        }
+        if (status != null) return
         val c = session()
-        if (c != null) c.transportControls.play() else key(KeyEvent.KEYCODE_MEDIA_PLAY)
-        tune(band, freq)
+        if (c != null) { c.transportControls.play(); tune(band, freq); return }
+        // not running: open it so the tuner powers up, then come back
+        status = "STARTING RADIO"
+        val launch = ctx.packageManager.getLaunchIntentForPackage(pkg!!)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (launch != null) runCatching { ctx.startActivity(launch) } else key(KeyEvent.KEYCODE_MEDIA_PLAY)
+        main.postDelayed({
+            bringBack()
+            key(KeyEvent.KEYCODE_MEDIA_PLAY)
+            main.postDelayed({
+                val again = session()
+                status = if (again == null) "NO SIGNAL FROM RADIO APP - OPEN IT WITH DAB" else null
+                if (again != null) { again.transportControls.play(); tune(band, freq) }
+            }, 1500)
+        }, 2000)
     }
 
     fun stop() {
-        stationName = null
+        stationName = null; status = null
+        main.removeCallbacksAndMessages(null)
+        topway?.let { it.stop(); return }
         val c = session()
         if (c != null) c.transportControls.pause() else key(KeyEvent.KEYCODE_MEDIA_PAUSE)
     }
 
-    /** Asks the radio app for [band] [freq]: by search query ("FM 98.5"), the way car radio apps accept it. */
+    /** Asks the radio app for [band] [freq] by search query ("FM 98.5"), the way car radio apps accept it. */
     fun tune(band: Band, freq: Int) {
-        stationName = null
+        topway?.let { stationName = null; it.tune(freq); return }
         val c = session() ?: return
+        if (!canTune) return
+        stationName = null
         val q = if (band == Band.FM) "FM %d.%d".format(freq / 1000, (freq % 1000) / 100) else "AM $freq"
         runCatching { c.transportControls.playFromSearch(q, Bundle().apply {
             putString("android.intent.extra.focus", "vnd.android.cursor.item/radio")
             putString("band", band.label); putInt("frequency", freq)
         }) }
+    }
+
+    /** Radio apps without exact tuning: seek to the next / previous station. */
+    fun seek(dir: Int) {
+        topway?.let { it.seek(dir > 0); return }
+        val c = session()
+        if (c != null) { if (dir > 0) c.transportControls.skipToNext() else c.transportControls.skipToPrevious() }
+        else key(if (dir > 0) KeyEvent.KEYCODE_MEDIA_NEXT else KeyEvent.KEYCODE_MEDIA_PREVIOUS)
     }
 }

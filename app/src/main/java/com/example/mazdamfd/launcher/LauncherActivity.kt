@@ -119,9 +119,13 @@ class LauncherActivity : ComponentActivity() {
         nav = NavApps(this)
         media = MediaWatcher(applicationContext)
         dock = DockApps(this)
-        radio = RadioEngine(applicationContext, HeadUnitTuner(applicationContext) {
-            dock.resolve(DockSlot.RADIO)?.let { it.component?.packageName ?: it.`package` }
-        })
+        radio = RadioEngine(applicationContext, HeadUnitTuner(applicationContext,
+            radioPackage = { dock.resolve(DockSlot.RADIO)?.let { it.component?.packageName ?: it.`package` } },
+            bringBack = {
+                runCatching { startActivity(Intent(this, LauncherActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
+            },
+        ))
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -236,7 +240,7 @@ private fun NavPanel(nav: NavApps, onOpen: (String) -> Unit) {
     // NAVIGATE hands over to the chosen navigation app; a 2 second hold on the bar changes that app.
     Column(Modifier.fillMaxSize().background(scheme.bg)) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            OsmMap(Modifier.fillMaxSize(), dark = scheme != ThemeScheme.YELLOW, handle = handle)
+            OsmMap(Modifier.fillMaxSize(), dark = scheme.bg == Color.Black, handle = handle)
             // re-centre on your position
             Box(
                 Modifier.align(Alignment.TopEnd).padding(10.dp).size(44.dp)
@@ -260,8 +264,8 @@ private fun NavPanel(nav: NavApps, onOpen: (String) -> Unit) {
                 Text(app?.label ?: "Choose navigation app", color = scheme.ink, fontSize = 13.sp)
                 Text("Hold 2 s to change app", color = CarTheme.Muted, fontSize = 10.sp)
             }
-            Box(Modifier.border(2.dp, scheme.accent).padding(horizontal = 14.dp, vertical = 6.dp)) {
-                Text("NAVIGATE", color = scheme.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Box(Modifier.background(scheme.navBg).border(2.dp, scheme.navLine).padding(horizontal = 14.dp, vertical = 6.dp)) {
+                Text("NAVIGATE", color = scheme.navFg, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

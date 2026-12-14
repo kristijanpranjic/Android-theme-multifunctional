@@ -18,6 +18,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -93,7 +95,7 @@ class MusicActions(
  * scaled to whatever the screen really is.
  *
  * @param mapsPanel Left panel (484 x 540 design px): the navigation app panel (NavPanel).
- * @param gauge The CAN bus gauge (GaugeApp), top right panel (709 x 373 design px).
+ * @param gauge The CAN bus gauge (GaugeApp), top right panel (709 x 406 design px).
  * @param music Now playing info from the music app, shown on the radio faceplate's display.
  */
 @Composable
@@ -133,16 +135,19 @@ fun LauncherScreen(
         }
 
         // ---- gauge slot (top right panel) ----
-        // The gauge always lays out as if it had 709 x 373 dp, then is scaled to the real panel size,
+        // The gauge always lays out as if it were 709 dp wide, then is scaled to the real panel size,
         // so its rows and text keep their proportions on any head unit density.
-        BoxWithConstraints(Modifier.offset(px(532), px(78)).size(px(709), px(373)).clipToBounds()) {
+        BoxWithConstraints(Modifier.offset(px(532), px(78)).size(px(709), px(406)).clipToBounds()) {
             val slotDensity = Density(constraints.maxWidth / GAUGE_W, fontScale = 1f)
             CompositionLocalProvider(LocalDensity provides slotDensity) { gauge() }
         }
 
         // ---- music panel: radio faceplate image (in theme_bg) with working buttons ----
-        // faceplate image is 2134 x 586, drawn left aligned at x 538, y 474, 524 x 144 design px
-        val k = 144f / 586f
+        // radio panel: x 530..1243, y 505..700 (scaled up 1.3204x from 540 x 148, same aspect ratio).
+        // faceplate image is 2134 x 586, drawn left aligned at x RX, y RY, 691.9 x 190.1 design px
+        val RX = 540.6f; val RY = 507.6f
+        val k = 190.13f / 586f
+        fun pf(v: Float): Dp = (v * s).dp
         val am = remember { ctx.getSystemService(AudioManager::class.java) }
         fun vol(dir: Int) = am.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir, AudioManager.FLAG_SHOW_UI)
         val openMusic = { if (music.hasAccess) musicActions.openApp() else musicActions.grantAccess() }
@@ -174,8 +179,8 @@ fun LauncherScreen(
         // upper LCD: live equalizer (face 906..1752 x 15..205). First tap asks for audio access.
         var audioOk by remember { mutableStateOf(hasAudioPermission(ctx)) }
         val askAudio = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { audioOk = it }
-        val lcdColor = scheme.accent.takeIf { scheme != ThemeScheme.YELLOW } ?: scheme.bg
-        val eqX = 538 + 918 * k; val eqY = 474 + 30 * k
+        val lcdColor = scheme.lcd
+        val eqX = RX + 918 * k; val eqY = RY + 30 * k
         val musicOn = radio.mode == RadioMode.MUSIC && radio.playing
         SquareEqualizer(Modifier.offset((eqX * s).dp, (eqY * s).dp).size((822 * k * s).dp, (162 * k * s).dp),
             color = lcdColor, playing = musicOn || (radio.mode == RadioMode.RADIO && radio.on) || music.playing,
@@ -183,17 +188,20 @@ fun LauncherScreen(
         Hit((eqX * s).dp, (eqY * s).dp, (822 * k * s).dp, (162 * k * s).dp) {
             if (!audioOk) askAudio.launch(android.Manifest.permission.RECORD_AUDIO)
         }
+        // main LCD clock: the real time, in the same dot style
+        DotMatrixText(SimpleDateFormat("HH:mm", Locale.getDefault()).format(now), lcdColor,
+            Modifier.offset(pf(RX + 975 * k), pf(RY + 312 * k)).size(pf(30 * 71 * k / 7), pf(71 * k)))
         // lower LCD line: frequency + station name (radio) or song title (music); the clock above stays
         DotMatrixText(radio.lcdText, lcdColor,
-            Modifier.offset(((538 + 905 * k) * s).dp, ((474 + 388 * k) * s).dp).size((1005 * k * s).dp, (90 * k * s).dp))
+            Modifier.offset(pf(RX + 905 * k), pf(RY + 388 * k)).size(pf(1005 * k), pf(90 * k)))
         for ((r, action) in buttons) {
-            Hit(px(538 + (r[0] * k).toInt()), px(474 + (r[1] * k).toInt()),
-                px(((r[2] - r[0]) * k).toInt()), px(((r[3] - r[1]) * k).toInt())) { action() }
+            Hit(pf(RX + r[0] * k), pf(RY + r[1] * k),
+                pf((r[2] - r[0]) * k), pf((r[3] - r[1]) * k)) { action() }
         }
         // |<< >>|: one step per tap; holding keeps stepping faster (radio mode)
         listOf(intArrayOf(1794, 8, 1954, 210) to -1, intArrayOf(1958, 8, 2118, 210) to +1).forEach { (r, dir) ->
-            Box(Modifier.offset(px(538 + (r[0] * k).toInt()), px(474 + (r[1] * k).toInt()))
-                .size(px(((r[2] - r[0]) * k).toInt()), px(((r[3] - r[1]) * k).toInt()))
+            Box(Modifier.offset(pf(RX + r[0] * k), pf(RY + r[1] * k))
+                .size(pf((r[2] - r[0]) * k), pf((r[3] - r[1]) * k))
                 .pointerInput(dir) {
                     detectTapGestures(onPress = {
                         radio.step(dir)
@@ -208,8 +216,8 @@ fun LauncherScreen(
         listOf(intArrayOf(374, 288, 524, 390), intArrayOf(541, 288, 689, 390), intArrayOf(706, 288, 854, 390),
                intArrayOf(374, 405, 524, 505), intArrayOf(541, 405, 689, 505), intArrayOf(706, 405, 854, 505))
             .forEachIndexed { n, r ->
-                Box(Modifier.offset(px(538 + (r[0] * k).toInt()), px(474 + (r[1] * k).toInt()))
-                    .size(px(((r[2] - r[0]) * k).toInt()), px(((r[3] - r[1]) * k).toInt()))
+                Box(Modifier.offset(pf(RX + r[0] * k), pf(RY + r[1] * k))
+                    .size(pf((r[2] - r[0]) * k), pf((r[3] - r[1]) * k))
                     .pointerInput(n) {
                         var held = false
                         detectTapGestures(
@@ -220,36 +228,17 @@ fun LauncherScreen(
             }
         if (listOpen) MusicListDialog(radio, scheme, onClose = { listOpen = false })
 
-        // ---- COLOR SCHEME panel (frame and title in theme_bg): one swatch per scheme, only one active ----
-        // swatch = background color (top left half) + accent color (bottom right half)
-        // two rows of three (30 px swatches), evenly spaced in the 148 x 144 panel under the title
-        ThemeScheme.entries.forEachIndexed { i, sc ->
-            val x = 1107 + (i % 3) * 45
-            val y = 508 + (i / 3) * 50
-            val on = sc == scheme
-            Box(Modifier.offset(px(x - 4), px(y - 4)).size(px(38))
-                .then(if (on) Modifier.border(px(3), scheme.ink) else Modifier)
-                .clickable(remember { MutableInteractionSource() }, indication = null) { Schemes.select(ctx, sc) })
-            Canvas(Modifier.offset(px(x), px(y)).size(px(30))) {
-                val tl = Path().apply { moveTo(0f, 0f); lineTo(size.width, 0f); lineTo(0f, size.height); close() }
-                val br = Path().apply { moveTo(size.width, 0f); lineTo(size.width, size.height); lineTo(0f, size.height); close() }
-                drawPath(tl, sc.bg); drawPath(br, sc.accent)
-                drawRect(Color(0xFFD8D8D8), style = Stroke(width = 2f * s))
-            }
-            Text(sc.label, Modifier.offset(px(x - 10), px(y + 34)).width(px(50)), textAlign = TextAlign.Center,
-                style = TextStyle(color = if (on) scheme.ink else CarTheme.Muted, fontSize = fs(9), fontWeight = FontWeight.Bold))
-        }
-
         // ---- icon layer + dock touch targets ----
         Image(painterResource(scheme.iconsRes), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
         val dockY = px(632); val dock = px(76)
-        // left to right: EXIT THEME, Google Maps, all apps, theme app, radio
-        // (long-press an app icon to pick a different app for it)
+        // dock, left to right: EXIT THEME, navigation, all apps, color scheme
+        // (long-press navigation to pick a different app for it)
         Hit(px(50), dockY, dock, dock) { onExit() }
-        listOf(266 to DockSlot.MAPS, 484 to DockSlot.ALL_APPS, 702 to DockSlot.THEME, 919 to DockSlot.RADIO).forEach { (x, slot) ->
-            Hit(px(x), dockY, dock, dock, onLongClick = { onDockLongPress(slot) }) { onDock(slot) }
-        }
-        Hit(px(1136), dockY, dock, dock) { ctx.startSafe(Intent(Settings.ACTION_SETTINGS)) }             // Cube: settings
+        Hit(px(141), dockY, dock, dock, onLongClick = { onDockLongPress(DockSlot.MAPS) }) { onDock(DockSlot.MAPS) }
+        Hit(px(225), dockY, dock, dock) { onDock(DockSlot.ALL_APPS) }                 // all installed apps
+        var schemesOpen by remember { mutableStateOf(false) }
+        Hit(px(309), dockY, dock, dock) { schemesOpen = true }                        // palette: color scheme window
+        if (schemesOpen) SchemeDialog(onClose = { schemesOpen = false })
       }
     }
 }
@@ -271,4 +260,41 @@ private fun Context.mediaKey(code: Int) {
     val am = getSystemService(AudioManager::class.java)
     am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
     am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+}
+
+/** COLOR SCHEME window (palette button): six swatches, background color top left, accent bottom right. */
+@Composable
+private fun SchemeDialog(onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val scheme = Schemes.current
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
+        androidx.compose.foundation.layout.Column(Modifier.width(330.dp).background(scheme.bg).border(2.dp, scheme.line)
+            .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 18.dp)) {
+            androidx.compose.foundation.layout.Row {
+                Text("COLOR SCHEME", Modifier.weight(1f), style = TextStyle(color = scheme.ink, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold))
+                Text("✕", Modifier.clickable(onClick = onClose), style = TextStyle(color = scheme.ink, fontSize = 18.sp))
+            }
+            ThemeScheme.entries.chunked(3).forEach { row ->
+                androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(top = 16.dp),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceEvenly) {
+                    row.forEach { sc ->
+                        val on = sc == scheme
+                        androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.clickable { Schemes.select(ctx, sc); onClose() }) {
+                            Box(Modifier.size(58.dp).border(3.dp, if (on) scheme.ink else Color.Transparent).padding(5.dp)) {
+                                Canvas(Modifier.fillMaxSize()) {
+                                    val tl = Path().apply { moveTo(0f, 0f); lineTo(size.width, 0f); lineTo(0f, size.height); close() }
+                                    val br = Path().apply { moveTo(size.width, 0f); lineTo(size.width, size.height); lineTo(0f, size.height); close() }
+                                    drawPath(tl, sc.bg); drawPath(br, sc.accent)
+                                    drawRect(Color(0xFFD8D8D8), style = Stroke(width = 2.dp.toPx()))
+                                }
+                            }
+                            Text(sc.label, Modifier.padding(top = 4.dp), style = TextStyle(
+                                color = if (on) scheme.ink else CarTheme.Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold))
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

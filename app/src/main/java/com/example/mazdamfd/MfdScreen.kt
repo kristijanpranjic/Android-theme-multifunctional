@@ -113,13 +113,13 @@ fun MfdScreen(
 internal fun MfdButton(text: String, onClick: () -> Unit) {
     Box(
         Modifier
-            .background(Color(0xFF2A2A2A))
-            .border(1.dp, Color(0xFF555555), RoundedCornerShape(4.dp))
+            .background(Schemes.current.chipBg)
+            .border(1.dp, Schemes.current.chipLine, RoundedCornerShape(4.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = Color(0xFFBBBBBB), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Text(text, color = Schemes.current.chipFg, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
 }
 
