@@ -42,6 +42,14 @@ class RadioEngine(private val ctx: Context, private val tuner: HeadUnitTuner) {
 
     var mode by mutableStateOf(runCatching { RadioMode.valueOf(prefs.getString("mode", "MUSIC")!!) }.getOrDefault(RadioMode.MUSIC))
         private set
+    /** What the upper LCD shows; the LCD button steps through the modes (saved). */
+    var lcdMode by mutableStateOf(runCatching { LcdMode.valueOf(prefs.getString("lcd", "EQUALIZER")!!) }.getOrDefault(LcdMode.EQUALIZER))
+        private set
+    fun nextLcdMode() {
+        lcdMode = LcdMode.entries[(lcdMode.ordinal + 1) % LcdMode.entries.size]
+        prefs.edit().putString("lcd", lcdMode.name).apply()
+    }
+
     /** EJECT: false = radio switched off (radio mode) or music paused (music mode). */
     var on by mutableStateOf(false)
         private set

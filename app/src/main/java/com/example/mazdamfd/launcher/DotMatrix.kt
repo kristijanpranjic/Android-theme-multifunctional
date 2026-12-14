@@ -14,7 +14,8 @@ import kotlinx.coroutines.delay
 import java.text.Normalizer
 
 /** 5 x 7 dot-matrix font for the radio's LCD, rows top to bottom. */
-private val GLYPHS: Map<Char, Array<String>> = mapOf(
+internal val GLYPHS: Map<Char, Array<String>> = mapOf(
+    '*' to arrayOf("00000","10101","01110","11111","01110","10101","00000"),
     'A' to arrayOf("01110","10001","10001","11111","10001","10001","10001"),
     'B' to arrayOf("11110","10001","10001","11110","10001","10001","11110"),
     'C' to arrayOf("01110","10001","10000","10000","10000","10001","01110"),

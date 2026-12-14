@@ -24,8 +24,8 @@ import kotlin.math.max
 import kotlin.math.pow
 import kotlin.random.Random
 
-const val EQ_BANDS = 20
-const val EQ_ROWS = 5
+const val EQ_BANDS = 40   // squares half the size of the first version: twice as many bands and rows
+const val EQ_ROWS = 10
 
 /**
  * Spectrum of whatever the head unit is playing, from Android's Visualizer on the output mix (session 0).
@@ -78,7 +78,8 @@ class AudioSpectrum {
  * like segments of a real LCD.
  */
 @Composable
-fun SquareEqualizer(modifier: Modifier, color: Color, playing: Boolean, permissionGranted: Boolean, sessionId: Int = 0) {
+fun SquareEqualizer(modifier: Modifier, color: Color, playing: Boolean, permissionGranted: Boolean, sessionId: Int = 0,
+                    mode: LcdMode = LcdMode.EQUALIZER) {
     val spectrum = remember { AudioSpectrum() }
     // sessionId: the radio's MP3 player in music mode, 0 (everything the head unit plays) otherwise
     DisposableEffect(permissionGranted, sessionId) {
@@ -98,6 +99,14 @@ fun SquareEqualizer(modifier: Modifier, color: Color, playing: Boolean, permissi
         }
     }
     val levels = if (spectrum.active) spectrum.levels else fake
+    // animation clock for the pictures (ヤクザ, smiley, JDM AS F*CK)
+    var tick by remember { mutableStateOf(0) }
+    LaunchedEffect(mode) {
+        tick = 0
+        if (mode == LcdMode.EQUALIZER || mode == LcdMode.WAVE) return@LaunchedEffect
+        while (true) { delay(LCD_FRAME_MS); tick++ }
+    }
+    val pic = LcdArt.frame(mode, tick)
     Canvas(modifier) {
         val colW = size.width / EQ_BANDS
         val rowH = size.height / EQ_ROWS
@@ -106,7 +115,11 @@ fun SquareEqualizer(modifier: Modifier, color: Color, playing: Boolean, permissi
         for (b in 0 until EQ_BANDS) {
             val lit = (levels[b] * EQ_ROWS + 0.35f).toInt().coerceIn(0, EQ_ROWS)
             for (r in 0 until EQ_ROWS) {
-                val on = r < lit
+                val on = when {
+                    pic != null -> pic[EQ_ROWS - 1 - r][b]          // picture rows are top to bottom
+                    mode == LcdMode.WAVE -> r == lit - 1            // wave: only the top square of each band
+                    else -> r < lit
+                }
                 drawRect(if (on) color else color.copy(alpha = 0.12f),
                     Offset(b * colW + gapX / 2, size.height - (r + 1) * rowH + gapY / 2), sq)
             }

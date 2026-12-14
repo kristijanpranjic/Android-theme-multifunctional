@@ -21,6 +21,9 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -39,18 +42,28 @@ internal val Line: Color get() = Schemes.current.line
 internal val Ink: Color get() = Schemes.current.ink
 internal val Bg: Color get() = Schemes.current.bg
 
-/** Loads assets/fonts/supermolot.ttf (or .otf). Falls back to the system sans font if the file is missing. */
+/** The app font: assets/fonts/app_font.ttf (then supermolot), or the system sans font if both are missing. */
 @Composable
 internal fun rememberMfdFont(): FontFamily {
     val ctx = LocalContext.current
     return remember {
-        for (name in listOf("fonts/supermolot.ttf", "fonts/supermolot.otf")) {
+        for (name in listOf("fonts/app_font.ttf", "fonts/supermolot.ttf", "fonts/supermolot.otf")) {
             try {
                 return@remember FontFamily(android.graphics.Typeface.createFromAsset(ctx.assets, name))
             } catch (_: Exception) {}
         }
         FontFamily.SansSerif
     }
+}
+
+/** Uses the app font for every Text inside [content] (the radio LCD draws its own dot-matrix font). */
+@Composable
+fun WithAppFont(content: @Composable () -> Unit) {
+    val font = rememberMfdFont()
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = font),
+        content = content,
+    )
 }
 
 @Composable
@@ -123,6 +136,48 @@ internal fun MfdButton(text: String, onClick: () -> Unit) {
     }
 }
 
+/** Label shown in the gauge row ("ACCELERATION" is too long for the cell). */
+internal val GaugeDef.shortLabel: String get() = if (label == "ACCELERATION") "ACCEL" else label
+
+/** Height of a capital letter (and digit) as a share of the font size (Utendo: 701 / 1000). */
+private const val CAP_RATIO = 0.70f
+
+/** One piece of text in a gauge cell: its size in sp (null = the shared label size) and how far it is raised. */
+private class Part(val text: String, val sp: Float?, val raise: Float = 0f)
+
+/**
+ * Draws [parts] on one baseline with the capitals centred vertically in the cell.
+ * Labels (sp = null) all use one size: as large as the cell height allows with the bar's gap
+ * (2 dp frame + 3 dp), shrunk together until the longest label fits. [end] = right-aligned.
+ */
+@Composable
+private fun BoxScope.CenteredText(parts: List<Part>, font: FontFamily, end: Boolean) {
+    val measurer = rememberTextMeasurer()
+    val color = Ink
+    Canvas(Modifier.matchParentSize()) {
+        val side = 8.dp.toPx()
+        fun style(px: Float) = TextStyle(fontFamily = font, fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic,
+            fontSize = (px / density / fontScale).sp)
+        val labelPx: Float by lazy {
+            var px = (size.height - 2 * 5.dp.toPx()) / CAP_RATIO
+            val widest = Gauges.all.maxOf { measurer.measure(it.shortLabel, style(px), maxLines = 1, softWrap = false).size.width }
+            val room = size.width - 2 * side - px * CAP_RATIO * 0.25f
+            if (widest > room) px *= room / widest
+            px
+        }
+        val sizes = parts.map { it.sp?.let { v -> v.sp.toPx() } ?: labelPx }
+        val layouts = parts.mapIndexed { k, p -> measurer.measure(p.text, style(sizes[k]), maxLines = 1, softWrap = false) }
+        val mainCap = sizes[0] * CAP_RATIO
+        val baseline = size.height / 2 + mainCap / 2
+        val total = layouts.sumOf { it.size.width.toDouble() }.toFloat()
+        var x = if (end) size.width - side - total - sizes.last() * CAP_RATIO * 0.25f else side   // room for the italic lean
+        layouts.forEachIndexed { k, l ->
+            drawText(l, color = color, topLeft = Offset(x, baseline - mainCap * parts[k].raise - l.firstBaseline))
+            x += l.size.width
+        }
+    }
+}
+
 @Composable
 private fun GaugeRow(g: GaugeDef, value: Float?, fahrenheit: Boolean, font: FontFamily, modifier: Modifier) {
     val isTemp = g.unit == "°C"
@@ -135,15 +190,7 @@ private fun GaugeRow(g: GaugeDef, value: Float?, fahrenheit: Boolean, font: Font
     Row(modifier.fillMaxWidth()) {
         // label cell
         Cell(Modifier.weight(0.215f)) {
-            Text(
-                g.label,
-                color = Ink,
-                fontSize = 17.sp,
-                fontStyle = FontStyle.Italic,
-                fontWeight = FontWeight.Bold,
-                fontFamily = font,
-                modifier = Modifier.padding(start = 8.dp),
-            )
+            CenteredText(listOf(Part(g.shortLabel, null)), font, end = false)
         }
         Spacer(Modifier.width(3.dp))
         // icon cell
@@ -168,26 +215,10 @@ private fun GaugeRow(g: GaugeDef, value: Float?, fahrenheit: Boolean, font: Font
         Spacer(Modifier.width(3.dp))
         // value cell
         Cell(Modifier.weight(0.27f)) {
-            val text = buildAnnotatedString {
-                withStyle(SpanStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic)) {
-                    append(if (shown == null) "---" else "%.${g.decimals}f".format(shown))
-                }
-                withStyle(
-                    SpanStyle(
-                        fontSize = if (unit.length > 2) 11.sp else 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontStyle = FontStyle.Italic,
-                        baselineShift = if (unit.length > 2) BaselineShift.Superscript else BaselineShift.None,
-                    ),
-                ) { append(if (unit.length > 2) unit else " $unit") }
-            }
-            Text(
-                text,
-                color = Ink,
-                fontFamily = font,
-                textAlign = TextAlign.End,
-                modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
-            )
+            val number = if (shown == null) "---" else "%.${g.decimals}f".format(shown)
+            val long = unit.length > 2      // km/h, rpm: small and raised, like before
+            CenteredText(listOf(Part(number, 26f), Part(if (long) unit else " $unit", if (long) 11f else 22f, if (long) 0.55f else 0f)),
+                font, end = true)
         }
     }
 }

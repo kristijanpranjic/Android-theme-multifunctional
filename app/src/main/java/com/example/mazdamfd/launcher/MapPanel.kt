@@ -50,6 +50,10 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
+import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polyline
+import org.osmdroid.util.BoundingBox
+import androidx.compose.ui.graphics.toArgb
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 
 /** Inverts map tile colors (white streets on a dark map) for the black schemes. */
@@ -60,8 +64,13 @@ private val INVERT = ColorMatrixColorFilter(floatArrayOf(
     0f, 0f, 0f, 1f, 0f,
 ))
 
-/** Handle to the map so the panel's buttons can re-centre it. */
-class MapHandle { var recenter: () -> Unit = {} }
+/** Handle to the map so the panel's buttons can re-centre it, read your position and show a route. */
+class MapHandle {
+    var recenter: () -> Unit = {}
+    var position: () -> GeoPoint? = { null }
+    var showRoute: (Route, Place) -> Unit = { _, _ -> }
+    var clearRoute: () -> Unit = {}
+}
 
 private fun hasLocation(ctx: Context) =
     ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -100,7 +109,7 @@ private fun useMaps(ctx: Context, map: MapView) {
  * Shows and follows your position once location access is allowed. [dark] inverts the map colors.
  */
 @Composable
-fun OsmMap(modifier: Modifier, dark: Boolean, handle: MapHandle) {
+fun OsmMap(modifier: Modifier, dark: Boolean, handle: MapHandle, routeColor: Color = Color(0xFF66C8CC)) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var located by remember { mutableStateOf(hasLocation(ctx)) }
@@ -159,9 +168,32 @@ fun OsmMap(modifier: Modifier, dark: Boolean, handle: MapHandle) {
             runOnFirstFix { map.post { map.controller.setZoom(16.0); myLocation?.let { map.controller.animateTo(it) } } }
         }
     }
+    // your-position arrow in the opposite tone of the map: light on the dark map, dark on the light map
+    LaunchedEffect(me, dark) {
+        val px = (40 * ctx.resources.displayMetrics.density).toInt()
+        val (dot, arrow) = if (dark) MapSearch.arrowIcons(0xFFF2F2F2.toInt(), 0xFF000000.toInt(), px)
+                           else MapSearch.arrowIcons(0xFF1E1E1E.toInt(), 0xFFFFFFFF.toInt(), px)
+        me?.setDirectionArrow(dot, arrow)
+        me?.setPersonAnchor(0.5f, 0.5f); me?.setDirectionAnchor(0.5f, 0.5f)
+        map.invalidate()
+    }
+    // route line + destination marker
+    val line = remember { Polyline(map).apply { outlinePaint.strokeWidth = 12f; outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND } }
+    val pin = remember { Marker(map).apply { setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM); setInfoWindow(null) } }
+    LaunchedEffect(routeColor) { line.outlinePaint.color = routeColor.toArgb(); map.invalidate() }
     DisposableEffect(me) {
         me?.let { map.overlays.add(it) }
         handle.recenter = { me?.let { it.enableFollowLocation(); it.myLocation?.let { p -> map.controller.animateTo(p) } } }
+        handle.position = { me?.myLocation?.let { GeoPoint(it.latitude, it.longitude) } }
+        handle.showRoute = { r, place ->
+            line.setPoints(r.points); pin.position = place.point; pin.title = place.name
+            if (line !in map.overlays) map.overlays.add(0, line)
+            if (pin !in map.overlays) map.overlays.add(pin)
+            me?.disableFollowLocation()
+            BoundingBox.fromGeoPoints(r.points)?.let { map.zoomToBoundingBox(it.increaseByScale(1.25f), true) }
+            map.invalidate()
+        }
+        handle.clearRoute = { map.overlays.remove(line); map.overlays.remove(pin); map.invalidate(); handle.recenter() }
         onDispose { me?.let { it.disableMyLocation(); map.overlays.remove(it) } }
     }
     // pause / resume with the home screen, release when it goes away

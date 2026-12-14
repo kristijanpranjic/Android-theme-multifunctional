@@ -15,6 +15,6 @@ class MainActivity : ComponentActivity() {
         Schemes.load(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        setContent { GaugeApp(vm) }
+        setContent { WithAppFont { GaugeApp(vm) } }
     }
 }

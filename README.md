@@ -91,8 +91,8 @@ blue clock and blue dock icons, laid out like the original head unit theme.
     that doesn't fit slides left to its end and back right. The clock above shows the real time.
   - Upper LCD: equalizer of stacked squares, reacting to the MP3 player in music mode and to the head
     unit's sound otherwise. The first tap on it asks for audio access ("Microphone"; nothing is recorded).
-  - VOL knob: upper half = louder, lower half = quieter. DAB = head unit radio app, phone = phone app,
-    DISP = the head unit's music app.
+  - VOL knob: upper half = louder, lower half = quieter. DAB = head unit radio app, MENU = music folder list (also a tap on the main LCD), round DISP = the head unit music app, LCD (right) = changes what the upper LCD shows: equalizer (default), wave (top squares only), ヤクザ scrolling right, waving smiley, JDM AS F*CK scrolling. The choice is remembered,
+    The LIST and DISP buttons on the right are now one LCD button.
 - COLOR SCHEME: the palette button in the dock opens a small window with seven swatches; tap one to switch. Only one is active at a time, and it is remembered
   after a restart. BLUE, RED, VIOLET, GREEN and ORANGE = black background with that accent; RRT4 = yellow
   background with black accents and text (radio buttons and both LCDs inverted: black with yellow).
@@ -113,3 +113,21 @@ blue clock and blue dock icons, laid out like the original head unit theme.
 - Artwork is `res/drawable-nodpi/theme_bg.png` and `theme_icons.png`, rendered from the HTML mockup.
 - The full screen gauge app ("Mazda MFD") still exists. Don't run both at once with the adapter connected,
   since each holds its own Bluetooth connection.
+
+## Font
+All app text uses Utendo (assets/fonts/app_font.ttf, (c) LyonsType). Replace that file to change the font.
+The radio keeps its own look: its LCDs use the built-in dot-matrix font. Delete the file to fall back to the system font.
+
+## Map search and route
+- The bar under the map: tap the navigation app icon to open Google Maps / Waze full screen, hold it 2 s to
+  pick another app. Type a street or place in the search field and press GO (or Search on the keyboard).
+- Results near you come first; tap one and the fastest driving route from your position is drawn on the map,
+  with its length and time in the lower left corner (✕ clears it).
+- Offline .map files only contain the drawing, so search (Nominatim) and routing (OSRM), both free
+  OpenStreetMap services, need mobile data or Wi-Fi. The map itself still works offline.
+- Your position arrow is light on the dark map and dark on the light map.
+
+## Gauge labels
+Labels and readouts are centred vertically on their capital letters. Labels share one size, as large as the
+cell allows while the longest still fits. ACCELERATION is shown as ACCEL.
+

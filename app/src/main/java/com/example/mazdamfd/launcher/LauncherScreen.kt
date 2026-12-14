@@ -165,15 +165,15 @@ fun LauncherScreen(
         }
         // (face coordinates of each button in the 2134 x 586 image) -> action
         val buttons: List<Pair<IntArray, () -> Unit>> = listOf(
-            intArrayOf(121, 65, 251, 190) to { onDock(DockSlot.RADIO) },          // DAB: head unit radio app
-            intArrayOf(313, 65, 443, 190) to { onDock(DockSlot.PHONE) },          // phone: Bluetooth phone app
+            intArrayOf(42, 63, 172, 193) to { onDock(DockSlot.RADIO) },           // DAB: head unit radio app
+            intArrayOf(209, 63, 339, 193) to openList,                            // MENU: same as LIST
+            intArrayOf(376, 63, 506, 193) to openMusic,                           // round DISP: same as DISP on the right
             intArrayOf(544, 15, 698, 210) to { radio.toggleBand() },              // BAND / DIM: AM <-> FM (radio mode)
             intArrayOf(704, 15, 866, 210) to { radio.toggleSource() },            // SRC: aerial radio <-> music
             intArrayOf(46, 260, 321, 398) to { vol(AudioManager.ADJUST_RAISE) },  // VOL knob, upper half: louder
             intArrayOf(46, 398, 321, 535) to { vol(AudioManager.ADJUST_LOWER) },  // VOL knob, lower half: quieter
             intArrayOf(892, 273, 1931, 512) to openList,                          // the main display (music: folder list)
-            intArrayOf(1972, 275, 2128, 357) to openMusic,                        // DISP: the head unit's music app
-            intArrayOf(1972, 379, 2128, 461) to openList,                         // LIST: folders with MP3s (music mode)
+            intArrayOf(1972, 275, 2128, 461) to { radio.nextLcdMode() },          // LCD: equalizer > wave > ヤクザ > smiley > JDM
             intArrayOf(1973, 495, 2126, 578) to { radio.eject() },                // EJECT: pause music / radio off, again = on
         )
         // upper LCD: live equalizer (face 906..1752 x 15..205). First tap asks for audio access.
@@ -184,7 +184,7 @@ fun LauncherScreen(
         val musicOn = radio.mode == RadioMode.MUSIC && radio.playing
         SquareEqualizer(Modifier.offset((eqX * s).dp, (eqY * s).dp).size((822 * k * s).dp, (162 * k * s).dp),
             color = lcdColor, playing = musicOn || (radio.mode == RadioMode.RADIO && radio.on) || music.playing,
-            permissionGranted = audioOk, sessionId = if (musicOn) radio.audioSession else 0)
+            permissionGranted = audioOk, sessionId = if (musicOn) radio.audioSession else 0, mode = radio.lcdMode)
         Hit((eqX * s).dp, (eqY * s).dp, (822 * k * s).dp, (162 * k * s).dp) {
             if (!audioOk) askAudio.launch(android.Manifest.permission.RECORD_AUDIO)
         }

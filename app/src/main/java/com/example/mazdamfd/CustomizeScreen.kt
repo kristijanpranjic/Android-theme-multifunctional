@@ -87,7 +87,7 @@ fun CustomizeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        g.label,
+                        g.shortLabel,
                         color = Ink,
                         fontSize = 17.sp,
                         fontStyle = FontStyle.Italic,
